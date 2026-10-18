@@ -6,6 +6,8 @@ pub mod check;
 pub mod decimal;
 pub mod ebcdic;
 pub mod hfp;
+#[cfg(kani)]
+mod kani;
 pub mod wide;
 
 pub use check::{Cc, ProgramCheck, ProgramMask};

@@ -109,3 +109,129 @@ Out of scope:
 - qualifying the compiler itself;
 - proving the compiler correct once for all inputs, the verified-compiler route (CompCert is the
   known example), which is a larger undertaking than this.
+
+## 9. Which artefact first
+
+The verifier is three artefacts under one name, and they pull against each other.
+
+| Artefact | What it is | Changes |
+|---|---|---|
+| Proof artefact | The LIR semantics stated once, in a form a proof kernel checks, so "the output means what the source means" is a proposition rather than a reading of [lir.md](lir.md) | When the semantics change |
+| Qualification artefact | The §5 data, read by one project's assessor | Rarely, by design |
+| Shipped tool | The `verify` crate, reading whatever the LIR is today | With the compiler |
+
+The tension: qualification wants the verifier still, because every change to it reopens the §5
+data for every project that rested on it. The LIR moves with the compiler, and lir.md is a draft
+with open questions. A verifier that tracks the LIR at HEAD changes whenever the LIR does, and
+each change reopens its qualification.
+
+**Recommendation, for the operator to ratify:**
+
+1. **Proof artefact first.** The LIR semantics must exist in checkable form before either of the
+   other two can be built on it: the tool checks against it, and each `VR-n` cites it as the
+   definition of what the requirement means. Without it the tool checks against a reading of
+   lir.md and the qualification data documents that reading.
+2. **Freeze the verifier's LIR surface by version.** The verifier reads one named LIR version, the
+   types in lir.md and the semantics library signatures it depends on, recorded in every
+   verification record beside the binary hash. Qualification binds to that frozen version, never
+   to HEAD. The compiler may emit a newer LIR; a project under qualification pins the version its
+   verifier reads, and moving it is a deliberate re-qualification.
+
+The other orderings, and what each costs:
+
+- **Tool first:** something runs, but its checks are a reading of a moving draft, and nothing says
+  which LIR changes were semantic.
+- **Qualification data first:** the requirements describe a tool with no definition to measure
+  against, so the requirements-based tests test prose.
+- **All three together:** triples the surface that moves when the LIR moves, and nothing is ever
+  still long enough to qualify.
+
+## 10. Trusted base
+
+A verdict means something only if three things are trusted, and nothing else is:
+
+1. **The semantics definition:** what a source statement and an LIR op mean. Written once, read by
+   people, and tied to the assumption register as §4 describes.
+2. **The proof checker's kernel:** the small program that accepts or rejects a certificate.
+3. **The path from the compiler's output to the checker's input:** the reader that turns the LIR
+   or `.iwm` into the terms the checker sees. A defect here lets a wrong output be checked as a
+   right one, and no proof above it notices.
+
+**Ruled out: run it and trust the result.** In Lean, `native_decide` compiles the proposition with
+Lean's own compiler and trusts what the native code returns. That puts the whole compiler of the
+proof language, its code generator and its runtime into the trusted base, a larger and less
+examined body of code than the verifier it was meant to support. The same applies to any
+arrangement where the verdict is the exit status of a natively compiled checker that nothing
+re-checks. The verdict must be a certificate checked by a small kernel: Lean's `decide`, where the
+kernel evaluates the decision procedure itself, or an extracted checker, where the extraction is the
+one trusted step and everything before it is checked.
+
+| Option | What is trusted |
+|---|---|
+| Certificate checked by the kernel (`decide`) | The semantics definition; the kernel; the reader from output to checker input |
+| Extracted checker | The semantics definition; the kernel that checked the checker; the extraction step; the reader |
+| `native_decide`, or a natively run checker nothing re-checks | All of the above, plus the proof language's compiler, code generator and runtime. Not acceptable |
+
+The first row is the target. The second is acceptable where the kernel is too slow for a
+compilation-sized certificate, with the extraction step named in the verification record.
+
+## 11. What DO-330 takes
+
+Stated from what the standard asks for, not quoted from it; §6 records that none of the standards
+is held.
+
+DO-330 qualifies a tool by qualification data, at a Tool Qualification Level that DO-178C's criteria
+derive from what the tool does and the software level of the project using it. A tool that replaces
+review of compiler output gets the level a project's assessor sets, not one ironwork chooses. The
+data it asks for: Tool Operational Requirements, verification that the tool meets them
+(requirements-based tests, with structural coverage where the level asks for it), configuration
+management records, and quality assurance records. That is what §5 builds up.
+
+It does not accept a machine-checked proof in place of that data. A proof can serve as verification
+evidence for specific requirements: where a `VR-n` says every PERFORM range is preserved, a checked
+proof that the verifier's check is sound against the semantics is evidence the requirement is met,
+and DO-333 is the supplement that says how such evidence is argued. The proof does not supply the
+requirements, the configuration records, the quality assurance records or the operational
+evidence, and it says nothing about the reader in §10 beyond what the kernel checks.
+
+**The CompCert precedent.** CompCert's Coq proof did not by itself qualify it. Qualification
+evidence was produced separately, in work published by AbsInt with Airbus, as tool qualification
+data of the ordinary kind, with the proof serving as evidence for the correctness of the passes it
+covers. See the published CompCert qualification material for the particulars; this page cites no
+dates or document numbers it has not read.
+
+What a proof contributes: a definition of the LIR semantics that is checked rather than read,
+verification evidence for the `VR-n` it covers, and a trusted base that is named and small. What it
+does not: the qualification level, the operational requirements, the configuration and quality
+assurance records, qualification of the reader, and a verdict for any construct §2 reports as not
+decided.
+
+## 12. Toolchain on record
+
+The bounded proofs in `crates/zarch/src/kani.rs` run under Kani, which is not the verifier and is
+not in its trusted base (§10). It is a bounded model checker over ironwork's own Rust: it shows that
+the decimal and hexadecimal-floating-point model does not panic, does not overflow and round-trips
+its byte images within the widths each harness names. Every harness has a `_twin_must_fail` sibling
+asserting something false under the same assumptions; the run is read as a pass only when every
+twin fails on its planted assertion and nothing else.
+
+Pinned on 2026-10-13, host `aarch64-apple-darwin`:
+
+| Component | Version or sha256 |
+|---|---|
+| `kani-verifier` (`cargo install --locked kani-verifier@0.68.0`) | 0.68.0 |
+| CBMC | 6.11.0 |
+| Rust toolchain Kani installs | `nightly-2026-08-21` |
+| `~/.kani/kani-0.68.0/bin/cbmc` | `db1a99dc5187df6f67be351555aa7951d10f37700eccc7ea726d441594675e77` |
+| `~/.kani/kani-0.68.0/bin/kissat` | `21ac32c68f7e8b4037e57b2f5a525a2a111b2316f1ae42b58d780e5be4a9fa0c` |
+| `~/.kani/kani-0.68.0/bin/kani-compiler` | `88c115b843454b7b16b53955b31c6bc81c0168e7bfc6fbf97d9b688e53c67154` |
+| `~/.kani/kani-0.68.0/bin/kani-driver` | `14192396d9e4b5c0d7f9197130692a44bbcb3d2509283ee2bb8e0befad9e12d2` |
+| `~/.kani/kani-0.68.0/bin/goto-cc` | `d9c3dc78ebde6dbaf69e1955b472d73853c6e96fe7a9719a5a57c2a64d3657b8` |
+| `~/.kani/kani-0.68.0/bin/goto-instrument` | `c8695f345b942275cdbc292e559f474f954141a6d335fe2c3471c700f41af09b` |
+
+Run it with `cargo kani -p ironwork-zarch`. The expected summary is
+`Complete - 10 successfully verified harnesses, 10 failures, 20 total.`, and the ten failures must
+each be a `_twin_must_fail` harness failing on its own `assertion.1`. Any other count, or a failure
+on an overflow, unwinding or unreachable check, is a defect in the model or the harness. Because the
+twins fail, `cargo kani` exits non-zero on a correct run; a gate must read the summary line and the
+per-harness verdicts, not the exit code.
