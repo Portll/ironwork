@@ -297,13 +297,10 @@ fn u256_checked_mul_add_to_u128_signed_i128_total_any_256_bit_twin_must_fail() {
 
 #[kani::proof]
 #[kani::unwind(10)]
-fn hfp_to_scaled_integer_and_to_integer_total_long_8_decimals_0_to_77() {
+fn hfp_to_scaled_integer_and_to_integer_total_long_8_any_decimals() {
     let l: [u8; 8] = kani::any();
     let v = Hfp::from_bytes(Precision::Long, &l);
     let decimals: u32 = kani::any();
-    // Precondition: `U256::pow10` is "10^0 to 10^77, the powers of ten below 2^256" (wide.rs) and
-    // panics above that; `to_scaled_integer` takes `decimals` straight to it.
-    kani::assume(decimals <= 77);
     let rounding = if kani::any() { Rounding::TowardZero } else { Rounding::HalfAwayFromZero };
     let _ = v.to_scaled_integer(decimals, rounding);
     let _ = v.to_integer(rounding);
@@ -311,11 +308,10 @@ fn hfp_to_scaled_integer_and_to_integer_total_long_8_decimals_0_to_77() {
 
 #[kani::proof]
 #[kani::unwind(10)]
-fn hfp_to_scaled_integer_and_to_integer_total_long_8_decimals_0_to_77_twin_must_fail() {
+fn hfp_to_scaled_integer_and_to_integer_total_long_8_any_decimals_twin_must_fail() {
     let l: [u8; 8] = kani::any();
     let v = Hfp::from_bytes(Precision::Long, &l);
     let decimals: u32 = kani::any();
-    kani::assume(decimals <= 77);
     // False: X'4110000000000000' is 1.0, and 1 × 10^0 fits.
     assert!(v.to_scaled_integer(decimals, Rounding::TowardZero).is_none());
 }
