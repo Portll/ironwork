@@ -12,8 +12,11 @@ chain and its name, against `sslrootcert=path.pem` or else the Mozilla roots in 
 
     ironwork run PAY.cbl --sql-db 'postgres://app@db.example/payroll?sslrootcert=/etc/ssl/db-ca.pem'
 
-TLS is rustls with the ring provider. `cargo test --manifest-path tls/Cargo.toml` checks a verified
-connection, a wrong name and an unknown issuer against an in-process server;
+TLS is rustls with the aws-lc-rs provider, which offers and prefers the hybrid post-quantum key
+exchange X25519MLKEM768 and falls back to X25519 for a server without it.
+`cargo test --manifest-path tls/Cargo.toml` checks a verified connection, an X25519MLKEM768
+handshake (also against a server that allows nothing else), a wrong name and an unknown issuer
+against an in-process server;
 [`tools/pg-tls-test.sh`](../tools/pg-tls-test.sh) checks PostgreSQL 14 accepting TCP logins only over
 TLS.
 

@@ -214,7 +214,8 @@ jobs:
         run: |
           rustup toolchain install "$RUST" --profile minimal --target "$TARGET"
           rustup default "$RUST"
-      # ring compiles C and assembly, so a musl target needs musl's C compiler.
+      # aws-lc-sys compiles C and assembly, so a musl target needs musl's C compiler. Windows needs no
+      # NASM: rustls's aws_lc_rs feature uses aws-lc-sys's prebuilt NASM objects.
       - name: C compiler for musl
         if: contains(matrix.target, 'musl')
         shell: bash
