@@ -62,7 +62,7 @@ invariant of ironwork's own data.
 
 ## 4. Supply chain
 
-ironwork's own workspace depends on no third-party crate. The TLS build adds rustls, ring,
+ironwork's own workspace depends on no third-party crate. The TLS build adds rustls, aws-lc-rs,
 webpki-roots and their dependencies. CI's `hardened build and supply chain` job runs
 `cargo deny check` on both: no crate with a known advisory or yanked, licences from the list in
 [deny.toml](../deny.toml) only, no wildcard version, and crates from crates.io alone. Releases

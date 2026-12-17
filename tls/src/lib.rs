@@ -1,5 +1,6 @@
-//! TLS for ironwork's PostgreSQL backend, through rustls with the ring provider. It is a workspace
-//! of its own, as `fuzz/` is, so that ironwork's own build keeps no dependencies.
+//! TLS for ironwork's PostgreSQL backend, through rustls with the aws-lc-rs provider, which prefers
+//! the hybrid post-quantum key exchange X25519MLKEM768. It is a workspace of its own, as `fuzz/` is,
+//! so that ironwork's own build keeps no dependencies.
 
 use exec::sql::{Stream, Tls};
 use rustls::pki_types::pem::PemObject;
@@ -28,7 +29,7 @@ impl Tls for Rustls {
             }
             None => store.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned()),
         }
-        let config = ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
+        let config = ClientConfig::builder_with_provider(Arc::new(rustls::crypto::aws_lc_rs::default_provider()))
             .with_safe_default_protocol_versions()
             .map_err(invalid)?
             .with_root_certificates(store)
@@ -48,10 +49,12 @@ impl Tls for Rustls {
 mod tests {
     use super::*;
     use rcgen::{BasicConstraints, CertificateParams, IsCa, Issuer, KeyPair};
+    use rustls::crypto::CryptoProvider;
     use rustls::pki_types::PrivateKeyDer;
-    use rustls::{ServerConfig, ServerConnection};
+    use rustls::{NamedGroup, ServerConfig, ServerConnection};
     use std::io::{Read, Write};
     use std::net::TcpListener;
+    use std::sync::mpsc;
 
     /// A CA's PEM, and a server certificate it signed for localhost and 127.0.0.1 with its key.
     fn authority() -> (String, CertificateDer<'static>, PrivateKeyDer<'static>) {
@@ -68,24 +71,35 @@ mod tests {
 
     /// A one-connection TLS echo server: it answers the four bytes it reads with "pong".
     fn serve(cert: CertificateDer<'static>, key: PrivateKeyDer<'static>) -> u16 {
+        serve_with(rustls::crypto::aws_lc_rs::default_provider(), cert, key).0
+    }
+
+    /// As `serve`, on `provider`; the receiver gets the key exchange group of the handshake.
+    fn serve_with(
+        provider: CryptoProvider,
+        cert: CertificateDer<'static>,
+        key: PrivateKeyDer<'static>,
+    ) -> (u16, mpsc::Receiver<Option<NamedGroup>>) {
         let listener = TcpListener::bind("127.0.0.1:0").expect("binds");
         let port = listener.local_addr().expect("has an address").port();
-        let config = ServerConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
+        let config = ServerConfig::builder_with_provider(Arc::new(provider))
             .with_safe_default_protocol_versions()
             .expect("protocols")
             .with_no_client_auth()
             .with_single_cert(vec![cert], key)
             .expect("server config");
+        let (group_tx, group) = mpsc::channel();
         std::thread::spawn(move || {
             let (socket, _) = listener.accept().expect("accepts");
             let mut tls = StreamOwned::new(ServerConnection::new(Arc::new(config)).expect("session"), socket);
             let mut ping = [0u8; 4];
             if tls.read_exact(&mut ping).is_ok() {
+                let _ = group_tx.send(tls.conn.negotiated_key_exchange_group().map(|g| g.name()));
                 let _ = tls.write_all(b"pong");
                 let _ = tls.flush();
             }
         });
-        port
+        (port, group)
     }
 
     fn roots_file(pem: &str) -> std::path::PathBuf {
@@ -103,6 +117,38 @@ mod tests {
         let roots = roots_file(&ca);
         let socket = TcpStream::connect(("127.0.0.1", port)).expect("connects");
         let mut stream = Rustls.wrap(socket, "localhost", Some(&roots)).expect("verified");
+        stream.write_all(b"ping").expect("writes");
+        stream.flush().expect("flushes");
+        let mut pong = [0u8; 4];
+        stream.read_exact(&mut pong).expect("reads");
+        assert_eq!(&pong, b"pong");
+    }
+
+    #[test]
+    fn the_handshake_is_hybrid_x25519mlkem768_by_default() {
+        let (ca, cert, key) = authority();
+        let roots = roots_file(&ca);
+        let (port, group) = serve_with(rustls::crypto::aws_lc_rs::default_provider(), cert, key);
+        ping(port, &roots);
+        assert_eq!(group.recv().expect("handshake"), Some(NamedGroup::X25519MLKEM768));
+    }
+
+    #[test]
+    fn a_server_that_allows_only_x25519mlkem768_is_reached() {
+        let (ca, cert, key) = authority();
+        let roots = roots_file(&ca);
+        let pq_only = CryptoProvider {
+            kx_groups: vec![rustls::crypto::aws_lc_rs::kx_group::X25519MLKEM768],
+            ..rustls::crypto::aws_lc_rs::default_provider()
+        };
+        let (port, group) = serve_with(pq_only, cert, key);
+        ping(port, &roots);
+        assert_eq!(group.recv().expect("handshake"), Some(NamedGroup::X25519MLKEM768));
+    }
+
+    fn ping(port: u16, roots: &Path) {
+        let socket = TcpStream::connect(("127.0.0.1", port)).expect("connects");
+        let mut stream = Rustls.wrap(socket, "localhost", Some(roots)).expect("verified");
         stream.write_all(b"ping").expect("writes");
         stream.flush().expect("flushes");
         let mut pong = [0u8; 4];
