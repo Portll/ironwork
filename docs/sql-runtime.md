@@ -406,8 +406,8 @@ Input rules:
   Unix; elsewhere it comes from `std`'s OS-seeded `RandomState` keys, the process and the clock
   (assumption SQ6). Neither needs `unsafe`.
 - **TLS** is a separate build, so that ironwork's own keeps no dependencies (D2). `tls/` is a
-  workspace of its own, as `fuzz/` is. It builds the same command with rustls and the ring
-  provider, verifying the server's certificate chain and name (`sslmode=verify-full`) against
+  workspace of its own, as `fuzz/` is. It builds the same command with rustls and the aws-lc-rs
+  provider, preferring the hybrid post-quantum key exchange X25519MLKEM768, verifying the server's certificate chain and name (`sslmode=verify-full`) against
   `sslrootcert` or the Mozilla roots. ironwork's own build refuses verify-full, naming tls/. libpq's
   `require`, `verify-ca`, `prefer` and `allow` are refused, since none of them checks both the chain
   and the name.
