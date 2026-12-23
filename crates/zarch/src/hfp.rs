@@ -311,9 +311,10 @@ impl Hfp {
         self.characteristic as i32 - 64 - self.digits() as i32
     }
 
-    /// The value × 10^decimals as a sign and integer magnitude, or `None` past 256 bits.
+    /// The value × 10^decimals as a sign and integer magnitude, or `None` past 256 bits — for
+    /// any `decimals`, including those where 10^decimals itself does not fit (≥ 78).
     pub fn to_scaled_integer(self, decimals: u32, rounding: Rounding) -> Option<(bool, U256)> {
-        let numerator = U256::from_u128(self.fraction).checked_mul(U256::pow10(decimals))?;
+        let numerator = U256::from_u128(self.fraction).checked_mul(U256::checked_pow10(decimals)?)?;
         let scale = self.scale();
         let magnitude = if scale >= 0 {
             let shift = digit_bits(scale as u32);
@@ -492,6 +493,20 @@ mod tests {
         assert!(!negative);
         assert_eq!(m.to_u128(), Some(33333));
         assert!((third.approx() - 1.0 / 3.0).abs() < 1e-15);
+    }
+
+    #[test]
+    fn scaled_integer_is_none_where_the_power_of_ten_does_not_fit() {
+        // Unnormalized 1: fraction 1 at scale 0, so 1 × 10^77 is the largest power that fits.
+        let unit = long(0x4E00_0000_0000_0001);
+        assert_eq!(unit.to_scaled_integer(77, Rounding::TowardZero), Some((false, U256::pow10(77))));
+        assert_eq!(unit.to_scaled_integer(78, Rounding::TowardZero), None);
+        assert_eq!(unit.to_scaled_integer(u32::MAX, Rounding::TowardZero), None);
+        assert_eq!(unit.to_scaled_integer(u32::MAX, Rounding::HalfAwayFromZero), None);
+        // Normalized 1.0 carries fraction 2^52, and 2^52 × 10^77 is past 256 bits before the shift.
+        assert_eq!(long(0x4110_0000_0000_0000).to_scaled_integer(77, Rounding::TowardZero), None);
+        assert_eq!(long(0x4110_0000_0000_0000).to_scaled_integer(78, Rounding::TowardZero), None);
+        assert_eq!(Hfp::zero(Precision::Long).to_scaled_integer(78, Rounding::TowardZero), None);
     }
 
     #[test]

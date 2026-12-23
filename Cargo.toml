@@ -16,7 +16,7 @@ categories = ["compilers", "emulators"]
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
-unexpected_cfgs = { level = "warn", check-cfg = ["cfg(ironwork_tls)"] }
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(ironwork_tls)", "cfg(kani)"] }
 non_ascii_idents = "deny"
 meta_variable_misuse = "deny"
 unit_bindings = "deny"
