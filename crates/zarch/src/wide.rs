@@ -84,6 +84,12 @@ impl U256 {
         *POW10.get(n as usize).expect("10^n beyond 256 bits")
     }
 
+    /// 10^n, or `None` when it does not fit in 256 bits (n ≥ 78).
+    #[inline]
+    pub fn checked_pow10(n: u32) -> Option<Self> {
+        usize::try_from(n).ok().and_then(|i| POW10.get(i)).copied()
+    }
+
     #[inline]
     pub fn div_rem(self, divisor: Self) -> (Self, Self) {
         if (self.hi | divisor.hi) == 0 && (self.lo | divisor.lo) <= LOW64 && divisor.lo != 0 {
@@ -253,6 +259,14 @@ mod tests {
     #[should_panic(expected = "10^n beyond 256 bits")]
     fn pow10_refuses_78() {
         U256::pow10(78);
+    }
+
+    #[test]
+    fn checked_pow10_is_none_from_78() {
+        assert_eq!(U256::checked_pow10(0), Some(U256::from_u128(1)));
+        assert_eq!(U256::checked_pow10(77), Some(U256::pow10(77)));
+        assert_eq!(U256::checked_pow10(78), None);
+        assert_eq!(U256::checked_pow10(u32::MAX), None);
     }
 
     #[test]
