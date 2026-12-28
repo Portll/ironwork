@@ -13,7 +13,7 @@ chain and its name, against `sslrootcert=path.pem` or else the Mozilla roots in 
     ironwork run PAY.cbl --sql-db 'postgres://app@db.example/payroll?sslrootcert=/etc/ssl/db-ca.pem'
 
 TLS is rustls with the aws-lc-rs provider, which offers and prefers the hybrid post-quantum key
-exchange X25519MLKEM768 and falls back to X25519 for a server without it.
+exchange X25519MLKEM768 and falls back to P-384, X25519 or P-256 for a server without it.
 `cargo test --manifest-path tls/Cargo.toml` checks a verified connection, an X25519MLKEM768
 handshake (also against a server that allows nothing else), a wrong name and an unknown issuer
 against an in-process server;

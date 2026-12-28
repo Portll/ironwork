@@ -14,7 +14,7 @@ crate's source, as fetched from crates.io, carries its licence text.
 | rustls-pki-types | 1.15.1 | MIT OR Apache-2.0 | Certificate and key types, PEM reading |
 | aws-lc-rs | 1.20.0 | ISC AND (Apache-2.0 OR ISC) | Cryptography, through AWS-LC |
 | aws-lc-sys | 0.48.0 | ISC AND (Apache-2.0 OR ISC) AND Apache-2.0 AND MIT AND BSD-3-Clause AND (Apache-2.0 OR ISC OR MIT) AND (Apache-2.0 OR ISC OR MIT-0) | AWS-LC, including code derived from BoringSSL and OpenSSL; ML-KEM for the X25519MLKEM768 key exchange |
-| webpki-roots | 1.0.10 | CDLA-Permissive-2.0 | The Mozilla root certificates, used when no `sslrootcert` is given |
+| webpki-roots | 1.0.12 | CDLA-Permissive-2.0 | The Mozilla root certificates, used when no `sslrootcert` is given |
 | untrusted | 0.9.0 | ISC | Safe parsing of untrusted input |
 | subtle | 2.6.1 | BSD-3-Clause | Constant-time comparison |
 | zeroize | 1.9.0 | Apache-2.0 OR MIT | Clearing secrets from memory |
