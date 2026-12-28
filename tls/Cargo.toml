@@ -19,7 +19,8 @@ numeric = { package = "ironwork-numeric", path = "../crates/numeric" }
 rt = { package = "ironwork-rt", path = "../crates/rt" }
 syntax = { package = "ironwork-syntax", path = "../crates/syntax" }
 zarch = { package = "ironwork-zarch", path = "../crates/zarch" }
-rustls = { version = "0.23.45", default-features = false, features = ["ring", "std", "tls12"] }
+# aws-lc-rs, for hybrid X25519MLKEM768 first; ring has no ML-KEM.
+rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
 webpki-roots = "1.0.9"
 
 [features]
@@ -27,7 +28,7 @@ webpki-roots = "1.0.9"
 hardened = []
 
 [dev-dependencies]
-rcgen = { version = "0.14.10", default-features = false, features = ["ring", "pem", "crypto"] }
+rcgen = { version = "0.14.10", default-features = false, features = ["aws_lc_rs", "pem", "crypto"] }
 
 [lints.rust]
 unsafe_code = "forbid"
